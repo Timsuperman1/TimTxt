@@ -326,7 +326,19 @@ function timTxt:parseString()
 
                     isEmoji = capture >= emojiStart and capture < emojiEnd
                     if isEmoji and capture == emojiStart then
-                        table.insert(ParsedString,{text = emoji,color = self.Color,emoji = true})
+                        local trueLen = 0
+                        local ignorenext = false
+                        for _emoji in emoji:gmatch(":(.-):") do
+                            if _emoji == ":back:" then
+                                ignorenext = true
+                            else
+                                ignorenext = false
+                                if not ignorenext then
+                                    trueLen = trueLen + 2
+                                end
+                            end
+                        end
+                        table.insert(ParsedString,{text = emoji,color = self.Color,emoji = trueLen})
                     end
                 end
             end
@@ -435,7 +447,7 @@ function timTxt:addLetter()
     self.Offset = self.Offset + client:getTextWidth(self.Text:sub(self.CharIndex,self.CharIndex)) + (self.Bold and 2 or 0)
     self.LineWidths[self.Line] = self.Offset
     if Json.emoji then
-        self.Offset = self.Offset + #Json.text - 1
+        self.Offset = self.Offset + Json.emoji
     end
 end
 
