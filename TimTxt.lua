@@ -3,7 +3,7 @@
 ---@alias timTxt.events.onRender fun(self: timTxt.instance, dt: number, ctx: string)
 ---@alias timTxt.events.onTick fun(self: timTxt.instance)
 ---@alias timTxt.events.onLetter fun(info: timTxt.instance.Letter)
----@alias timTxt.events.applySine fun(letter: timTxt.instance.Letter, i: integer, Effect: string, tick: integer): Vector3?, number?
+---@alias timTxt.events.applySine fun(letter: timTxt.instance.Letter, i: integer, Effect: string, tick: integer): Vector3?, Vector3
 
 ---@class timTxt.events
 ---@field render timTxt.events.onRender
@@ -31,7 +31,7 @@
 ---@class timTxt.instance : timTxt
 ---@field id string Instance identifier
 ---@field Text string Current text it's displaying
----@field IncomingLetters (string|timTxt.Json)[]
+---@field IncomingLetters table<integer,string|Json>
 ---@field Letters table<integer,timTxt.instance.Letter>
 ---@field LineWidths table<integer,integer>
 ---@field Parent ModelPart Model that the letters are parented to
@@ -49,7 +49,7 @@
 ---@field capsColor string?
 ---@field Speed number Text speed
 ---@field DelayedCharacters table<string,integer> Characters that should be delayed
----@field Gradients table<string,Vector3[]> Words that should have gradients
+---@field Gradients table<string,table<integer,Vector3>> Words that should have gradients
 ---@field Effects table<string,string> Words that should have special effects
 ---@field Solids table<string,string> Words that should have solid colors
 ---@field maxWidth number Max width between lines
@@ -453,8 +453,10 @@ end
 
 
 events.RENDER:register(function(dt,ctx)
+    if ctx == "PAPERDOLL" then return end
+    local overrunning = CheckPerms()
     for i,self in pairs(timTxt.LetterInstance) do
-        if CheckPerms() then
+        if overrunning then
             self.Overran = true
             self.Letters = {}
             self.LetterParent:removeTask()
@@ -470,10 +472,9 @@ events.RENDER:register(function(dt,ctx)
             :setWidth(self.maxWidth)
         end
         self.Events.render(self,dt,ctx)
-        if dt ~= 1 then
-            for i,l in pairs(self.Letters) do
-                l.task:setPos(math.lerp(l.task:getPos(),l.LocalPos,dt*0.3)):setRot(l.LocalRot)
-            end
+        local trueTime = math.trueTime(13)
+        for i,l in pairs(self.Letters) do
+            l.task:setPos(math.lerp(l.task:getPos(),l.LocalPos,trueTime)):setRot(l.LocalRot)
         end
     end
 end,"TimTxt_Render")
@@ -508,10 +509,10 @@ events.TICK:register(function ()
             local alignOff = (self.Alignment == "CENTER" and lineW/2) or (self.Alignment == "RIGHT" and lineW) or 0
             local posSine, rotSine = self.Events.sineWave(l, i, l.Json.Effect or "NONE",timTxt.tick)
             posSine = posSine or vec(0,0,0)
-            rotSine = rotSine or 0
+            rotSine = rotSine or vec(0,0,0)
             local xScale = self.Scale.x
             l.LocalPos = vec(-l.Offset*xScale + alignOff*xScale,-l.line*xScale*10,0) + posSine
-            l.LocalRot = vec(0,0,rotSine)
+            l.LocalRot = rotSine
             if l.Json.gradient then
                 l.Json.color = lerpGrad(l.Json.gradient, l.Json.gradIdx, l.Json.gradLen, timTxt.tick*2)
                 l.task:setText(toJson(l.Json))
